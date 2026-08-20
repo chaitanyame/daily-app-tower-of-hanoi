@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tower of Hanoi</title>
+<style>
+  :root{
+    --bg:#0f1220; --panel:#1a1f33; --panel2:#232a45;
+    --text:#e8ecff; --muted:#8b93b5;
+    --accent:#6c7bff; --accent2:#4fd1c5;
+    --base:#2a3357; --rod:#6b769e;
+  }
+  *{box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent;}
+  body{
+    font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
+    background:radial-gradient(1200px 800px at 20% -10%, #1b2140 0%, var(--bg) 55%);
+    color:var(--text); min-height:100vh; display:flex; flex-direction:column;
+    align-items:center; padding:24px 16px 40px;
+  }
+  .wrap{width:100%; max-width:720px;}
+  header{text-align:center; margin-bottom:18px;}
+  header h1{
+    font-size:clamp(1.6rem,5vw,2.4rem); letter-spacing:.5px;
+    background:linear-gradient(90deg,var(--accent),var(--accent2));
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+  }
+  header p{color:var(--muted); font-size:.92rem; margin-top:4px;}
+
+  .controls{
+    background:var(--panel); border:1px solid var(--panel2); border-radius:16px;
+    padding:14px 16px; display:flex; flex-wrap:wrap; gap:14px; align-items:center;
+    justify-content:space-between; margin-bottom:16px; box-shadow:0 8px 24px rgba(0,0,0,.35);
+  }
+  .stat{line-height:1.15;}
+  .stat .label{font-size:.68rem; text-transform:uppercase; letter-spacing:1px; color:var(--muted);}
+  .stat .value{font-size:1.25rem; font-weight:700;}
+  .stat .value b{color:var(--accent2);}
+  .btns{display:flex; gap:8px;}
+  button{
+    font-family:inherit; border:none; border-radius:10px; cursor:pointer;
+    padding:10px 14px; font-weight:600; font-size:.85rem; transition:transform .08s, filter .15s;
+  }
+  button:active{transform:scale(.96);}
+  .btn-reset{background:var(--panel2); color:var(--text); border:1px solid #2f3758;}
+  .btn-reset:hover{filter:brightness(1.2);}
+  .btn-solve{background:linear-gradient(90deg,var(--accent),var(--accent2)); color:#08101d;}
+  .btn-solve:hover{filter:brightness(1.1);}
+  .disks-sel{display:flex; align-items:center; gap:10px;}
+  .disks-sel span{font-size:.82rem; color:var(--muted);}
+  .sel{
+    display:flex; background:var(--panel2); border:1px solid #2f3758; border-radius:10px; overflow:hidden;
+  }
+  .sel button{
+    background:transparent; color:var(--muted); padding:8px 12px; border-radius:0;
+  }
+  .sel button.active{background:var(--accent); color:#fff;}
+
+  .status{
+    text-align:center; margin-bottom:14px; height:1.5rem; font-size:1.02rem; font-weight:600;
+    color:var(--accent2); min-height:1.5rem;
+  }
+  .status.win{color:#ffd166; animation:pop .5s ease;}
+
+  .board{
+    position:relative;
+    background:linear-gradient(180deg,var(--panel) 0%, var(--panel) 70%, var(--base) 70%, var(--base) 100%);
+    border:1px solid var(--panel2); border-radius:18px; padding:26px 8px 16px;
+    display:flex; justify-content:space-around; align-items:flex-end;
+    height:clamp(260px, 46vh, 360px); box-shadow:0 12px 34px rgba(0,0,0,.45);
+    user-select:none;
+  }
+  .peg{position:relative; width:33.33%; height:100%; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; cursor:pointer;}
+  .peg.ghost::before{
+    content:''; position:absolute; inset:6px; border:2px dashed var(--accent); border-radius:14px; opacity:.5; pointer-events:none;
+  }
+  .rod{
+    position:absolute; top:0; bottom:0; width:10px; background:linear-gradient(180deg,var(--rod),#465078);
+    border-radius:6px; left:50%; transform:translateX(-50%);
+  }
+  .peg-label{
+    position:absolute; bottom:-24px; left:0; right:0; text-align:center;
+    font-size:.7rem; letter-spacing:1px; color:var(--muted);
+  }
+  .disc{
+    position:relative; z-index:2; height:26px; border-radius:8px; margin-bottom:4px;
+    box-shadow:0 4px 8px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.35);
+    transition:transform .25s ease;
+  }
+  .disc.selected{transform:translateY(-7px); box-shadow:0 10px 16px rgba(0,0,0,.5), 0 0 0 2px var(--accent2);}
+  .discs{display:flex; flex-direction:column; align-items:center;}
+
+  .winlay{
+    position:absolute; inset:auto 0 0 0; padding:10px; text-align:center;
+    font-weight:800; font-size:clamp(1.05rem,3vw,1.3rem); color:#08101d;
+    background:linear-gradient(90deg,var(--accent),var(--accent2));
+    border-radius:0 0 18px 18px; opacity:0; pointer-events:none; transform:translateY(10px);
+    transition:opacity .3s, transform .3s;
+  }
+  .winlay.show{opacity:1; transform:translateY(0);}
+
+  footer{color:var(--muted); font-size:.72rem; text-align:center; margin-top:34px;}
+  footer b{color:var(--accent2);}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🏰 Tower of Hanoi</h1>
+    <p>Move all the rings to the right peg &mdash; never place a bigger ring on a smaller one.</p>
+  </header>
+
+  <div class="controls">
+    <div class="stat">
+      <div class="label">Moves</div>
+      <div class="value" id="moves">0</div>
+    </div>
+    <div class="stat">
+      <div class="label">Best</div>
+      <div class="value" id="best">—</div>
+    </div>
+    <div class="disks-sel">
+      <span>Rings</span>
+      <div class="sel" id="diskSel"></div>
+    </div>
+    <div class="btns">
+      <button class="btn-reset" id="btnReset">↺ Reset</button>
+      <button class="btn-solve" id="btnSolve">✨ Auto-solve</button>
+    </div>
+  </div>
+
+  <div class="status" id="status">Pick a peg to lift its top ring</div>
+
+  <div class="board" id="board"></div>
+
+  <footer>Solved in minimal moves? &nbsp;<b id="minMoves">7</b> &mdash; you&rsquo;re a legend.</footer>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  const COLORS=['#ff6b6b','#feca57','#48dbfb','#54a0ff','#5f27cd','#1dd1a1','#ff9ff3','#f368e0','#ee5a24','#0abde3'];
+  const MIN=3, MAX=7;
+  let towers=[[],[],[]];        // towers[p] = [bottom ... top], top = end
+  let moves=0, selected=-1, diskCount=4, solving=false, timeouts=[];
+  const rodEls=[], discEls=[];
+
+  const $ = id => document.getElementById(id);
+
+  function init(count){
+    diskCount=count; towers=[[],[],[]];
+    for(let d=count; d>=1; d--) towers[0].push(d);
+    moves=0; selected=-1; solving=false;
+    timeouts.forEach(clearTimeout); timeouts=[];
+    $('best').textContent = best()!==null ? best() : '—';
+    $('minMoves').textContent = (Math.pow(2,count)-1).toLocaleString();
+    $('status').textContent='Pick a peg to lift its top ring';
+    $('status').classList.remove('win');
+    render();
+    buildSel();
+  }
+
+  function best(){
+    try{ return JSON.parse(localStorage.getItem('hanoiBest')) ?? null; }catch(e){ return null; }
+  }
+  function saveBest(){
+    const b=best();
+    if(b===null || moves<b) localStorage.setItem('hanoiBest', JSON.stringify(moves));
+  }
+
+  function render(){
+    const board=$('board');
+    board.innerHTML='';
+    rodEls.length=0; discEls.length=0;
+    const n=towers.length;
+    for(let p=0;p<n;p++){
+      const peg=document.createElement('div');
+      peg.className='peg'; if(p===selected) peg.classList.add('ghost');
+      peg.dataset.peg=p;
+      const rod=document.createElement('div'); rod.className='rod';
+      const label=document.createElement('div'); label.className='peg-label';
+      label.textContent=['A','B','C'][p];
+      const discs=document.createElement('div'); discs.className='discs';
+      peg.appendChild(rod); peg.appendChild(discs); peg.appendChild(label);
+      board.appendChild(peg); rodEls.push(peg);
+      towers[p].forEach((sz,i)=>{
+        const d=document.createElement('div');
+        d.className='disc';
+        const w=50 + sz*(70/diskCount)*1.4; // width grows with size
+        d.style.width=Math.min(w,92)+'%';
+        d.style.background=COLORS[(sz-1)%COLORS.length];
+        d.dataset.sz=sz; d.dataset.peg=p;
+        discs.appendChild(d); discEls.push(d);
+      });
+    }
+    // re-mark selected discs
+    if(selected>=0){
+      towers[selected].forEach((sz,i)=>{
+        if(i===towers[selected].length-1){
+          const discs=[...document.querySelectorAll(`.peg[data-peg="${selected}"] .disc`)];
+          if(discs[discs.length-1]) discs[discs.length-1].classList.add('selected');
+        }
+      });
+    }
+    $('moves').textContent=moves;
+  }
+
+  function buildSel(){
+    const sel=$('diskSel'); sel.innerHTML='';
+    for(let n=MIN;n<=MAX;n++){
+      const b=document.createElement('button');
+      b.textContent=n; b.dataset.n=n;
+      if(n===diskCount) b.classList.add('active');
+      b.addEventListener('click',()=>{ if(!solving) init(n); });
+      sel.appendChild(b);
+    }
+  }
+
+  function isWin(){
+    return towers[2].length===diskCount;
+  }
+
+  function move(from,to){
+    const src=towers[from], dst=towers[to];
+    if(src.length===0) return {ok:false,reason:'empty'};
+    const top=src[src.length-1];
+    if(dst.length>0 && dst[dst.length-1]<top) return {ok:false,reason:'larger'};
+    src.pop(); dst.push(top);
+    moves++; render();
+    if(isWin()) win();
+    return {ok:true};
+  }
+
+  function win(){
+    saveBest();
+    $('best').textContent=best();
+    $('status').textContent='🎉 Solved in '+moves+' moves!';
+    $('status').classList.add('win');
+    document.querySelector('.winlay') && document.querySelector('.winlay').remove();
+    const lay=document.createElement('div');
+    lay.className='winlay show';
+    lay.textContent='🎉 SOLVED in '+moves+' moves'+(best()===moves?' — new best!':'');
+    $('board').appendChild(lay);
+  }
+
+  // ---- auto-solve (animated) ----
+  function autoSolve(){
+    if(solving) return;
+    if(isWin()) return;
+    solving=true;
+    $('status').textContent='Solving…';
+    const sol=[]; solveHanoi(diskCount,0,2,1,sol); // collect from current state not needed; just solve fresh
+    // For simplicity, reset to fresh then animate full solution
+    towers=[[],[],[]];
+    for(let d=diskCount;d>=1;d--) towers[0].push(d);
+    moves=0; selected=-1; render();
+    const steps=[]; solveHanoi(diskCount,0,1,2,steps);
+    const delay=420/(diskCount*0.7+1);
+    steps.forEach((s,i)=>{
+      timeouts.push(setTimeout(()=>{
+        const r=move(s[0],s[1]);
+        if(r.ok && i===steps.length-1) solving=false;
+      }, i*delay));
+    });
+  }
+
+  function solveHanoi(n,from,via,to,out){ if(n===0)return; solveHanoi(n-1,from,to,via,out); out.push([from,to]); solveHanoi(n-1,via,from,to,out); }
+
+  // ---- input ----
+  $('board').addEventListener('click', e=>{
+    if(solving) return;
+    const pegEl=e.target.closest('.peg');
+    if(!pegEl) return;
+    const p=parseInt(pegEl.dataset.peg,10);
+    if(selected===-1){
+      if(towers[p].length===0) { flash('No ring on this peg'); return; }
+      selected=p; render(); $('status').textContent='Now pick where to drop it';
+    } else {
+      if(p===selected){ selected=-1; render(); $('status').textContent='Pick a peg to lift its top ring'; return; }
+      const r=move(selected,p);
+      if(r.ok){
+        selected=-1;
+        $('status').textContent=isWin() ? 'Level complete!' : 'Pick a peg to lift its top ring';
+      } else {
+        $('status').textContent = r.reason==='larger' ? '⛔ Can\'t place a big ring on a small one' : 'Pick a peg to lift its top ring';
+        selected=-1; render();
+      }
+    }
+  });
+
+  function flash(t){ $('status').textContent=t; }
+
+  $('btnReset').addEventListener('click',()=>init(diskCount));
+  $('btnSolve').addEventListener('click',autoSolve);
+
+  // expose test hook
+  window.__hanoi={
+    getState:()=> JSON.parse(JSON.stringify({towers,moves,selected,diskCount,solving,win:isWin()})),
+    init: (n)=>{ init(n); return window.__hanoi.getState(); },
+    move:(f,t)=>{ const r=move(f,t); return window.__hanoi.getState(); },
+    reset:()=>{ init(diskCount); return window.__hanoi.getState(); },
+  };
+
+  init(MIN); init(4);
+})();
+</script>
+</body>
+</html>
